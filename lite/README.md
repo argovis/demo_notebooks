@@ -9,21 +9,15 @@ Everything here runs in containers. All commands are run from the
 
 ## Build and preview locally
 
-1. Build the image that holds the build tools. Only needed once, and again if
-   `lite/Dockerfile` changes.
+1. Build the site into `./_output` (ignored by git). Rerun this after any
+   change to a notebook, a helper, or a file in this folder. Docker downloads
+   the build image the first time.
 
    ```bash
-   docker build -t argovis/lite-builder lite/
+   docker run --rm -v $(pwd):/repo:ro -v $(pwd)/_output:/out argovis/jupyterlite_build:261124
    ```
 
-2. Build the site into `./_output` (ignored by git). Rerun this after any
-   change to a notebook, a helper, or a file in this folder.
-
-   ```bash
-   docker run --rm -v $(pwd):/repo:ro -v $(pwd)/_output:/out argovis/lite-builder
-   ```
-
-3. Serve it, then open http://localhost:8000/ . The terminal should print
+2. Serve it, then open http://localhost:8000/ . The terminal should print
    `Serving on http://localhost:8000/ with browser caching switched off`.
 
    ```bash
@@ -42,7 +36,7 @@ is still there, it is one of these:
   into the browser's storage and shows that copy from then on, even after the
   site is rebuilt. In the JupyterLite file browser, right-click the notebook
   and choose Delete to get the site's version back.
-- **Old cached files.** Use `lite/serve_site.py` (step 3 above), not
+- **Old cached files.** Use `lite/serve_site.py` (step 2 above), not
   `python -m http.server`, which lets browsers keep stale copies for up to an
   hour. To clear copies cached earlier: in Firefox, Cmd+Shift+Delete, tick only
   "Temporary cached files and pages".
@@ -65,7 +59,28 @@ Kernels**, or reload the page, and open one notebook at a time.
 | A helper in `notebook_helpers/` imports a new package | Add the package to `dependencies` in the root `pyproject.toml` |
 | A notebook imports a package that is not part of Pyodide | Add it to `specs` in `lite/jupyter_lite_config.json` |
 | A map needs another Natural Earth dataset | Add a `category/name` line to `MAP_DATASETS` in `lite/build_site.sh` |
-| Upgrade Pyodide / Python / the scientific stack | Change the pinned versions in `lite/Dockerfile`, rebuild the image, retest every notebook |
+| Upgrade Pyodide / Python / the scientific stack | Publish a new build image (see below), retest every notebook |
+
+## The build image
+
+The build tools live in a published image, `argovis/jupyterlite_build`, with a
+date tag (currently `261124`). GitHub Actions and local builds both use that
+exact image, so the tools cannot change underneath a build. The image holds
+only tools; `build_site.sh` and `jupyter_lite_config.json` are read from the
+repository each time, so changes to them need no new image.
+
+To publish a new image, for example to move to a newer Pyodide:
+
+1. Edit the pinned versions in `lite/Dockerfile`.
+2. Build and push with a new date tag. GitHub Actions runs on `linux/amd64`,
+   so the image must include that platform.
+
+   ```bash
+   docker buildx build --platform linux/amd64,linux/arm64 -t argovis/jupyterlite_build:YYMMDD --push lite/
+   ```
+
+3. Change the tag in `.github/workflows/lite.yml` and in this README.
+4. Rebuild the site locally and retest every notebook before pushing.
 
 ## Rules for notebooks on this site
 

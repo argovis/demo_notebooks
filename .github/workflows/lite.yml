@@ -22,13 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build the build-environment image
-        run: docker build -t argovis/lite-builder lite/
-
       - name: Build the site
         run: |
           mkdir -p _output
-          docker run --rm -v "$PWD":/repo:ro -v "$PWD/_output":/out argovis/lite-builder
+          docker run --rm -v "$PWD":/repo:ro -v "$PWD/_output":/out argovis/jupyterlite_build:261124
 
       - uses: actions/upload-pages-artifact@v3
         with:
